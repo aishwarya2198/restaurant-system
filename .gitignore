@@ -6,3 +6,4 @@ dist/
 *.env
 coverage/
 prisma/migrations/*.sql.bak
+.DS_Store

@@ -12,3 +12,74 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+// Define your models here and run `prisma db push` to push them to the database
+// Tables
+model Table {
+  id           String        @id @default(uuid())
+  number       Int           @unique
+  capacity     Int
+  location     TableLocation @default(INDOOR)
+  status       TableStatus   @default(FREE)
+  reservations Reservation[]
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@map("tables")
+}
+
+// Reservation
+model Reservation {
+  id      String @id @default(uuid())
+  tableId String
+  table   Table  @relation(fields: [tableId], references: [id])
+  customerName String
+  customerPhone String?
+  partySize Int
+  status ReservationStatus @default(CONFIRMED)
+  notes String?
+
+  // ── The plan (computed by the server, never sent by the client) ──
+  startTime       DateTime @db.Timestamptz(3)  // when the guest asked to arrive
+  expectedEndTime DateTime @db.Timestamptz(3)  // startTime + turn time — shown to staff
+  blockedUntil    DateTime @db.Timestamptz(3)  // expectedEndTime + cleaning buffer — what the constraint checks
+
+  // ── What actually happened (set by floor staff via table state changes) ──
+  seatedAt  DateTime? @db.Timestamptz(3)
+  vacatedAt DateTime? @db.Timestamptz(3)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+
+  seatingPreference TableLocation?   // what the guest asked for; null = no preference
+  
+  // App-level index — helps the overlap query run fast
+  @@index([tableId, startTime])
+  @@map("reservations")
+}
+
+// Enums
+enum TableLocation {
+  INDOOR
+  OUTDOOR
+  BAR
+  PRIVATE
+}
+
+enum TableStatus {
+  FREE
+  RESERVED
+  SEATED
+  ORDERING
+  EATING
+  BILL_REQUESTED
+  CLEANING
+}
+
+enum ReservationStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
